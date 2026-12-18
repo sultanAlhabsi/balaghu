@@ -1,0 +1,14 @@
+<resources>
+  <string name="balaghu_widget_name">آية من بلغوا</string>
+  <string name="balaghu_widget_description">تعرض آية قرآنية تتجدد تلقائيًا مع إمكانية النشر المباشر على منصة X</string>
+  <string name="balaghu_widget_kicker">بلغوا عني ولو آية</string>
+  <string name="balaghu_widget_publish">نشر</string>
+  <string name="balaghu_widget_refresh_desc">تحديث الآية</string>
+  <string name="balaghu_widget_publish_desc">نشر الآية على منصة X</string>
+  <string name="balaghu_widget_tap_hint">اضغط للتصفح داخل التطبيق</string>
+  <string name="balaghu_widget_tap_hint_compact">فتح التطبيق</string>
+  <string name="balaghu_ornate_widget_name">آية مزخرفة</string>
+  <string name="balaghu_ornate_widget_description">آية بإطار زخرفي ونقوش إسلامية، تتجدد مع الآية الحالية ويمكن نشرها على X</string>
+  <string name="balaghu_ornate_preview_surah">سورة الفاتحة</string>
+  <string name="balaghu_ornate_preview_ayah">﴿ الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ ۝٢﴾</string>
+</resources>

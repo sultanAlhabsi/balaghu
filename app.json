@@ -18,13 +18,63 @@
     },
     "android": {
       "package": "com.qurandaily.tweet",
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.USE_EXACT_ALARM",
+        "android.permission.FOREGROUND_SERVICE"
+      ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#06100D"
       }
     },
     "plugins": [
-      "expo-font"
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/AmiriQuran-Regular.ttf",
+            "./assets/fonts/IBMPlexSansArabic-Regular.ttf",
+            "./assets/fonts/IBMPlexSansArabic-SemiBold.ttf",
+            "./assets/fonts/IBMPlexSansArabic-Bold.ttf",
+            "./assets/fonts/BalaghuIcons.ttf"
+          ]
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "buildArchs": [
+              "arm64-v8a",
+              "armeabi-v7a"
+            ],
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true,
+            "enableBundleCompression": true,
+            "enablePngCrunchInReleaseBuilds": true,
+            "gifEnabled": false
+          }
+        }
+      ],
+      [
+        "react-native-notify-kit",
+        {
+          "android": {
+            "icons": [
+              {
+                "name": "notification_ayah",
+                "path": "./assets/images/notification-icon.png",
+                "type": "small"
+              }
+            ]
+          }
+        }
+      ],
+      "./plugins/withBalaghuOptimization.cjs"
     ],
     "extra": {
       "eas": {

@@ -3,7 +3,6 @@ import { Animated, Share, StyleSheet, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useRef } from 'react';
 import ActionButton from './ActionButton';
-import { openXCompose } from '../utils/openXCompose';
 import { typography } from '../theme/typography';
 
 const arabicNumbers = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
@@ -12,8 +11,22 @@ function toArabicNumber(number) {
   return number.toString().replace(/\d/g, (digit) => arabicNumbers[Number(digit)]);
 }
 
-export default function AyahCard({ ayah, index, theme, onCopied, onError }) {
+export default function AyahCard({
+  ayah,
+  index,
+  theme,
+  onCopied,
+  onError,
+  onPost,
+  isPublished = false,
+  ayahFontSize = 'medium',
+}) {
+  const ayahMetrics = typography.ayahSizes[ayahFontSize] || typography.ayahSizes.medium;
   const [copySuccess, setCopySuccess] = useState(false);
+  const [posting, setPosting] = useState(false);
+  const [published, setPublished] = useState(isPublished);
+  const effectivePublished = published || isPublished;
+  const postingRef = useRef(false);
   const cardScale = useRef(new Animated.Value(1)).current;
   const entrance = useRef(new Animated.Value(0)).current;
 
@@ -57,10 +70,19 @@ export default function AyahCard({ ayah, index, theme, onCopied, onError }) {
   };
 
   const postToX = async () => {
+    if (postingRef.current || effectivePublished) return;
+
+    postingRef.current = true;
+    setPosting(true);
+
     try {
-      await openXCompose(ayah.tweetText);
+      await onPost(ayah);
+      setPublished(true);
     } catch {
-      onError('تعذر فتح منصة X');
+      onError('تعذر حفظ الآية أو فتح منصة X');
+    } finally {
+      postingRef.current = false;
+      setPosting(false);
     }
   };
 
@@ -118,17 +140,28 @@ export default function AyahCard({ ayah, index, theme, onCopied, onError }) {
         </View>
       </View>
 
-      <Text style={[styles.ayahText, { color: theme.text }]}>
+      <Text
+        style={[
+          styles.ayahText,
+          {
+            color: theme.text,
+            fontSize: ayahMetrics.fontSize,
+            lineHeight: ayahMetrics.lineHeight,
+          },
+        ]}
+      >
         ﴿ {ayah.text} ۝{ayah.number}﴾
       </Text>
 
       <View style={styles.actions}>
         <ActionButton
           icon="x"
-          label="نشر"
           onPress={postToX}
           theme={theme}
           variant="primary"
+          disabled={posting || effectivePublished}
+          success={effectivePublished}
+          label={posting ? 'جاري...' : 'نشر'}
           accessibilityLabel={`نشر ${ayah.reference} على منصة X`}
         />
         <ActionButton

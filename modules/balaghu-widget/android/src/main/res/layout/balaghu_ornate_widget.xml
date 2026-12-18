@@ -1,0 +1,68 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/ornate_root"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent">
+
+  <!-- Gradient ground, star lattice, frames, cartouche and ayah: drawn as one bitmap. -->
+  <ImageView
+    android:id="@+id/ornate_card"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:scaleType="fitXY"
+    android:contentDescription="@string/balaghu_ornate_widget_name" />
+
+  <LinearLayout
+    android:id="@+id/ornate_actions"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_gravity="bottom|center_horizontal"
+    android:layout_marginBottom="14dp"
+    android:layoutDirection="ltr"
+    android:orientation="horizontal">
+
+    <FrameLayout
+      android:id="@+id/ornate_btn_refresh"
+      android:layout_width="38dp"
+      android:layout_height="38dp"
+      android:contentDescription="@string/balaghu_widget_refresh_desc">
+
+      <ImageView
+        android:id="@+id/ornate_btn_refresh_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:importantForAccessibility="no" />
+
+      <ImageView
+        android:id="@+id/ornate_btn_refresh_icon"
+        android:layout_width="18dp"
+        android:layout_height="18dp"
+        android:layout_gravity="center"
+        android:src="@drawable/ic_widget_refresh"
+        android:importantForAccessibility="no" />
+    </FrameLayout>
+
+    <FrameLayout
+      android:id="@+id/ornate_btn_publish"
+      android:layout_width="38dp"
+      android:layout_height="38dp"
+      android:layout_marginLeft="12dp"
+      android:contentDescription="@string/balaghu_widget_publish_desc">
+
+      <ImageView
+        android:id="@+id/ornate_btn_publish_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:importantForAccessibility="no" />
+
+      <ImageView
+        android:id="@+id/ornate_btn_publish_icon"
+        android:layout_width="16dp"
+        android:layout_height="16dp"
+        android:layout_gravity="center"
+        android:src="@drawable/ic_widget_x"
+        android:importantForAccessibility="no" />
+    </FrameLayout>
+  </LinearLayout>
+</FrameLayout>

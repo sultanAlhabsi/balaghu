@@ -1,0 +1,7 @@
+{
+  "name": "balaghu-widget",
+  "version": "1.0.0",
+  "description": "Native Android home screen widget for Balaghu",
+  "main": "index.js",
+  "type": "module"
+}

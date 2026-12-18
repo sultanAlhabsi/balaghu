@@ -1,6 +1,6 @@
 import { Animated, Pressable, StyleSheet, Text } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
 import { useRef } from 'react';
+import AppIcon from './AppIcon';
 import XLogo from './XLogo';
 import { typography } from '../theme/typography';
 
@@ -12,6 +12,7 @@ export default function ActionButton({
   variant = 'default',
   accessibilityLabel,
   success = false,
+  disabled = false,
 }) {
   const isPrimary = variant === 'primary';
   const backgroundColor = isPrimary ? theme.accent : theme.button;
@@ -22,6 +23,8 @@ export default function ActionButton({
   const displayLabel = success ? 'تم' : label;
 
   const pressIn = () => {
+    if (disabled) return;
+
     Animated.spring(scale, {
       toValue: 0.96,
       damping: 16,
@@ -31,6 +34,8 @@ export default function ActionButton({
   };
 
   const pressOut = () => {
+    if (disabled) return;
+
     Animated.sequence([
       Animated.spring(scale, {
         toValue: 1.03,
@@ -52,6 +57,8 @@ export default function ActionButton({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel || label}
+        accessibilityState={{ disabled }}
+        disabled={disabled}
         onPressIn={pressIn}
         onPressOut={pressOut}
         onPress={onPress}
@@ -59,7 +66,7 @@ export default function ActionButton({
           styles.button,
           {
             backgroundColor,
-            opacity: pressed ? 0.74 : 1,
+            opacity: disabled ? 0.5 : pressed ? 0.74 : 1,
             borderColor,
           },
         ]}
@@ -68,7 +75,7 @@ export default function ActionButton({
         {displayIcon === 'x' ? (
           <XLogo color={foregroundColor} />
         ) : (
-          <MaterialIcons name={displayIcon} size={18} color={foregroundColor} />
+          <AppIcon name={displayIcon} size={18} color={foregroundColor} />
         )}
       </Pressable>
     </Animated.View>

@@ -1,5 +1,5 @@
-import { FontAwesome6 } from '@expo/vector-icons';
+import AppIcon from './AppIcon';
 
 export default function XLogo({ color, size = 18 }) {
-  return <FontAwesome6 name="x-twitter" size={size} color={color} iconStyle="brand" />;
+  return <AppIcon name="x-twitter" size={size} color={color} />;
 }

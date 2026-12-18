@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Animated,
+  AppState,
   Easing,
   Pressable,
   RefreshControl,
@@ -10,28 +12,68 @@ import {
   useColorScheme,
   View,
 } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
-import { useRef } from 'react';
+import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import AppIcon from '../components/AppIcon';
 import AyahCard from '../components/AyahCard';
 import Snackbar from '../components/Snackbar';
-import { selectRandomAyahs } from '../data/ayahs';
+import SettingsScreen from './SettingsScreen';
+import { dailyAyahReminders } from '../notifications/dailyAyahReminders';
+import {
+  AyahExhaustedError,
+  fetchRandomAyahs,
+} from '../services/quranApi';
+import { publishAyah } from '../services/publishAyah';
+import { widgetSync } from '../services/widgetSync';
+import { appSettings } from '../storage/appSettings';
+import { createDefaultAppSettings } from '../storage/createAppSettingsStore';
+import { publishedAyahs } from '../storage/publishedAyahs';
+import { publishedHistory } from '../storage/publishedHistory';
 import { getTheme } from '../theme/colors';
 import { typography } from '../theme/typography';
+import { openXCompose } from '../utils/openXCompose';
 
 export default function HomeScreen() {
   const colorScheme = useColorScheme();
   const insets = useSafeAreaInsets();
-  const [themeMode, setThemeMode] = useState(colorScheme === 'dark' ? 'dark' : 'light');
-  const theme = useMemo(() => getTheme(themeMode), [themeMode]);
-  const [displayedAyahs, setDisplayedAyahs] = useState(() => selectRandomAyahs(3));
+  const [settings, setSettings] = useState(createDefaultAppSettings);
+  const settingsRef = useRef(settings);
+  const resolvedThemeMode = settings.themePreference === 'system'
+    ? (colorScheme === 'dark' ? 'dark' : 'light')
+    : settings.themePreference;
+  const theme = useMemo(
+    () => getTheme(resolvedThemeMode, settings),
+    [resolvedThemeMode, settings]
+  );
+  const [settingsVisible, setSettingsVisible] = useState(false);
+  const [displayedAyahs, setDisplayedAyahs] = useState([]);
+  const displayedAyahsRef = useRef([]);
+  const [initialLoading, setInitialLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState('');
   const [snackbar, setSnackbar] = useState({ visible: false, message: '' });
-  const [transition, setTransition] = useState({ visible: false, nextMode: themeMode });
+  const [publishedGlobalNumbers, setPublishedGlobalNumbers] = useState(() => new Set());
+  const publishedNumbers = useRef(new Set());
+  const seenNumbers = useRef(new Set());
+  const publishedNumbersLoaded = useRef(false);
+  const requestId = useRef(0);
   const brandScale = useRef(new Animated.Value(0.94)).current;
-  const themeRotation = useRef(new Animated.Value(themeMode === 'dark' ? 180 : 0)).current;
-  const themeButtonScale = useRef(new Animated.Value(1)).current;
-  const themeOverlayOpacity = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
+
+  useEffect(() => {
+    displayedAyahsRef.current = displayedAyahs;
+  }, [displayedAyahs]);
+
+  const syncWidgetSnapshot = useCallback((overrides = {}) => {
+    widgetSync.sync({
+      ayahs: overrides.ayahs ?? displayedAyahsRef.current,
+      publishedNumbers: overrides.publishedNumbers ?? publishedNumbers.current,
+      settings: overrides.settings ?? settingsRef.current,
+    }).catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     Animated.sequence([
@@ -50,11 +92,6 @@ export default function HomeScreen() {
     ]).start();
   }, [brandScale]);
 
-  const themeIconRotation = themeRotation.interpolate({
-    inputRange: [0, 360],
-    outputRange: ['0deg', '360deg'],
-  });
-
   const showSnackbar = useCallback((message) => {
     setSnackbar({ visible: true, message });
   }, []);
@@ -63,81 +100,208 @@ export default function HomeScreen() {
     setSnackbar((current) => ({ ...current, visible: false }));
   }, []);
 
-  const refreshAyahs = useCallback(() => {
-    if (refreshing) return;
+  const syncPublishedNumbersFromStore = useCallback(async () => {
+    try {
+      const storedNumbers = await publishedAyahs.load();
+      const nextSet = new Set(storedNumbers);
+      publishedNumbers.current = nextSet;
+      publishedNumbersLoaded.current = true;
+      setPublishedGlobalNumbers(nextSet);
+    } catch {
+      // Preserve existing in-memory published state if storage cannot be read.
+    }
+  }, []);
 
-    setRefreshing(true);
+  const loadAyahs = useCallback(async ({
+    isRefresh = false,
+    count = settingsRef.current.homeAyahCount,
+  } = {}) => {
+    const activeRequest = requestId.current + 1;
+    requestId.current = activeRequest;
 
-    setTimeout(() => {
-      setDisplayedAyahs((currentAyahs) =>
-        selectRandomAyahs(
-          3,
-          currentAyahs.map((ayah) => ayah.id)
-        )
+    setDisplayedAyahs([]);
+    setLoadError('');
+    if (isRefresh) {
+      setRefreshing(true);
+    } else {
+      setInitialLoading(true);
+    }
+
+    try {
+      if (!publishedNumbersLoaded.current) {
+        const storedNumbers = await publishedAyahs.load();
+        if (requestId.current !== activeRequest) return;
+
+        const nextSet = new Set(storedNumbers);
+        publishedNumbers.current = nextSet;
+        publishedNumbersLoaded.current = true;
+        setPublishedGlobalNumbers(nextSet);
+      }
+
+      const excludedNumbers = new Set([
+        ...publishedNumbers.current,
+        ...seenNumbers.current,
+      ]);
+      const nextAyahs = await fetchRandomAyahs({
+        count,
+        excludedNumbers,
+      });
+
+      if (requestId.current !== activeRequest) return;
+
+      nextAyahs.forEach((ayah) => seenNumbers.current.add(ayah.globalNumber));
+      setDisplayedAyahs(nextAyahs);
+      dailyAyahReminders.syncAppAyahs(nextAyahs).catch(() => undefined);
+      syncWidgetSnapshot({ ayahs: nextAyahs });
+    } catch (error) {
+      if (requestId.current !== activeRequest) return;
+
+      setDisplayedAyahs([]);
+      setLoadError(
+        error instanceof AyahExhaustedError
+          ? error.message
+          : 'تعذّر تحميل الآيات'
       );
-      setRefreshing(false);
-    }, 650);
-  }, [refreshing]);
+    } finally {
+      if (requestId.current === activeRequest) {
+        setInitialLoading(false);
+        setRefreshing(false);
+      }
+    }
+  }, []);
 
-  const toggleTheme = useCallback(() => {
-    if (transition.visible) return;
+  useEffect(() => {
+    let active = true;
 
-    const nextMode = themeMode === 'dark' ? 'light' : 'dark';
-    setTransition({ visible: true, nextMode });
-    themeOverlayOpacity.setValue(0);
+    const bootstrap = async () => {
+      let initialCount = settingsRef.current.homeAyahCount;
+      try {
+        const storedSettings = await appSettings.load();
+        if (!active) return;
+        settingsRef.current = storedSettings;
+        setSettings(storedSettings);
+        initialCount = storedSettings.homeAyahCount;
+        syncWidgetSnapshot({ settings: storedSettings });
+      } catch {
+        // Fall back to default settings if preferences storage cannot be read.
+      }
 
-    Animated.sequence([
-      Animated.spring(themeButtonScale, {
-        toValue: 0.92,
-        damping: 15,
-        stiffness: 360,
-        useNativeDriver: true,
-      }),
-      Animated.spring(themeButtonScale, {
-        toValue: 1,
-        damping: 12,
-        stiffness: 260,
-        useNativeDriver: true,
-      }),
-    ]).start();
+      if (active) {
+        await loadAyahs({ count: initialCount });
+      }
+    };
 
-    Animated.timing(themeRotation, {
-      toValue: themeMode === 'dark' ? 360 : 180,
-      duration: 420,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    }).start(() => {
-      if (themeMode === 'dark') {
-        themeRotation.setValue(0);
+    bootstrap();
+
+    return () => {
+      active = false;
+      requestId.current += 1;
+    };
+  }, [loadAyahs]);
+
+  useEffect(() => {
+    dailyAyahReminders.initialize().catch(() => undefined);
+
+    const unsubscribePublished = dailyAyahReminders.onPublishedAyah((publishedItem) => {
+      publishedNumbers.current.add(publishedItem.globalNumber);
+      setPublishedGlobalNumbers(new Set(publishedNumbers.current));
+      showSnackbar('تم حفظ الآية وإيقاف تذكيرات اليوم');
+    });
+
+    const reconcileWidgetAndStore = async () => {
+      try {
+        const syncedNumbers = await widgetSync.consumePendingPublished();
+        if (syncedNumbers.length > 0) {
+          await syncPublishedNumbersFromStore();
+          await dailyAyahReminders.onInAppAyahPublished().catch(() => undefined);
+          syncWidgetSnapshot();
+          return;
+        }
+      } catch {
+        // Ignore transient widget bridge sync failures.
+      }
+      syncPublishedNumbersFromStore().catch(() => undefined);
+    };
+
+    reconcileWidgetAndStore();
+
+    const appStateSubscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        reconcileWidgetAndStore();
       }
     });
 
-    Animated.sequence([
-      Animated.timing(themeOverlayOpacity, {
-        toValue: 1,
-        duration: 220,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(themeOverlayOpacity, {
-        toValue: 0,
-        duration: 260,
-        easing: Easing.inOut(Easing.cubic),
-        useNativeDriver: true,
-      }),
-    ]).start(({ finished }) => {
-      if (finished) {
-        setTransition({ visible: false, nextMode });
-      }
-    });
+    return () => {
+      unsubscribePublished();
+      appStateSubscription.remove();
+      dailyAyahReminders.dispose();
+    };
+  }, [showSnackbar, syncPublishedNumbersFromStore, syncWidgetSnapshot]);
 
-    setTimeout(() => {
-      setThemeMode(nextMode);
-    }, 180);
-  }, [themeButtonScale, themeMode, themeOverlayOpacity, themeRotation, transition.visible]);
+  const refreshAyahs = useCallback(() => {
+    if (refreshing || initialLoading) return;
+    loadAyahs({ isRefresh: true, count: settingsRef.current.homeAyahCount });
+  }, [initialLoading, loadAyahs, refreshing]);
+
+  const postAyah = useCallback(async (ayah) => {
+    await publishAyah({
+      ayah,
+      store: publishedAyahs,
+      historyStore: publishedHistory,
+      openCompose: openXCompose,
+    });
+    publishedNumbers.current.add(ayah.globalNumber);
+    setPublishedGlobalNumbers(new Set(publishedNumbers.current));
+    dailyAyahReminders.onInAppAyahPublished().catch(() => undefined);
+    syncWidgetSnapshot();
+    showSnackbar('تم حفظ الآية ضمن المنشورات');
+  }, [showSnackbar, syncWidgetSnapshot]);
+
+  const updateAppSettings = useCallback(async (partial) => {
+    const previousCount = settingsRef.current.homeAyahCount;
+    try {
+      const updated = await appSettings.updateSettings(partial);
+      settingsRef.current = updated;
+      setSettings(updated);
+      syncWidgetSnapshot({ settings: updated });
+
+      if (
+        partial.themePreference !== undefined
+        || partial.themePreset !== undefined
+        || partial.customAccentColor !== undefined
+      ) {
+        dailyAyahReminders.onInAppAyahPublished().catch(() => undefined);
+      }
+
+      if (
+        partial.homeAyahCount !== undefined
+        && updated.homeAyahCount !== previousCount
+      ) {
+        if (updated.homeAyahCount < displayedAyahs.length) {
+          const trimmed = displayedAyahs.slice(0, updated.homeAyahCount);
+          setDisplayedAyahs(trimmed);
+          dailyAyahReminders.syncAppAyahs(trimmed).catch(() => undefined);
+        } else {
+          loadAyahs({ count: updated.homeAyahCount });
+        }
+      }
+    } catch {
+      showSnackbar('تعذر حفظ الإعدادات');
+    }
+  }, [displayedAyahs, loadAyahs, showSnackbar, syncWidgetSnapshot]);
+
+  const refreshWidget = useCallback(async () => {
+    try {
+      await widgetSync.refreshNow();
+      showSnackbar('تم تحديث آية الويدجيت');
+    } catch {
+      showSnackbar('تعذر تحديث الويدجيت');
+    }
+  }, [showSnackbar]);
 
   return (
     <View style={[styles.root, { backgroundColor: theme.background }]}>
+      <StatusBar style={resolvedThemeMode === 'dark' ? 'light' : 'dark'} />
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         <ScrollView
           showsVerticalScrollIndicator={false}
@@ -159,29 +323,21 @@ export default function HomeScreen() {
         >
           <View style={styles.content}>
             <View style={styles.header}>
-              <Animated.View style={{ transform: [{ scale: themeButtonScale }] }}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={themeMode === 'dark' ? 'تفعيل الوضع الفاتح' : 'تفعيل الوضع الداكن'}
-                  onPress={toggleTheme}
-                  style={({ pressed }) => [
-                    styles.themeToggle,
-                    {
-                      backgroundColor: theme.card,
-                      borderColor: theme.border,
-                      opacity: pressed ? 0.72 : 1,
-                    },
-                  ]}
-                >
-                  <Animated.View style={{ transform: [{ rotate: themeIconRotation }] }}>
-                    <MaterialIcons
-                      name={themeMode === 'dark' ? 'light-mode' : 'dark-mode'}
-                      size={21}
-                      color={theme.accent}
-                    />
-                  </Animated.View>
-                </Pressable>
-              </Animated.View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="فتح الإعدادات"
+                onPress={() => setSettingsVisible(true)}
+                style={({ pressed }) => [
+                  styles.settingsButton,
+                  {
+                    backgroundColor: theme.card,
+                    borderColor: theme.border,
+                    opacity: pressed ? 0.72 : 1,
+                  },
+                ]}
+              >
+                <AppIcon name="settings" size={21} color={theme.accent} />
+              </Pressable>
               <View style={styles.headerText}>
                 <Text style={[styles.kicker, { color: theme.accent }]}>آيات اليوم</Text>
                 <Text style={[styles.title, { color: theme.text }]}>بلغوا عني ولو آية</Text>
@@ -196,19 +352,50 @@ export default function HomeScreen() {
                   { transform: [{ scale: brandScale }] },
                 ]}
               >
-                <MaterialIcons name="auto-stories" size={24} color={theme.accent} />
+                <AppIcon name="auto-stories" size={24} color={theme.accent} />
               </Animated.View>
             </View>
 
             <View style={styles.cards}>
-              {displayedAyahs.map((ayah, index) => (
+              {initialLoading ? (
+                <View style={styles.stateContainer}>
+                  <ActivityIndicator size="large" color={theme.accent} />
+                  <Text style={[styles.stateText, { color: theme.mutedText }]}>
+                    جاري تحميل الآيات
+                  </Text>
+                </View>
+              ) : loadError ? (
+                <View style={styles.stateContainer}>
+                  <AppIcon name="cloud-off" size={38} color={theme.mutedText} />
+                  <Text style={[styles.stateText, { color: theme.text }]}>{loadError}</Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="إعادة محاولة تحميل الآيات"
+                    onPress={() => loadAyahs()}
+                    style={({ pressed }) => [
+                      styles.retryButton,
+                      {
+                        backgroundColor: theme.accent,
+                        opacity: pressed ? 0.75 : 1,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.retryButtonText, { color: theme.accentText }]}>
+                      إعادة المحاولة
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : displayedAyahs.map((ayah, index) => (
                 <AyahCard
                   key={ayah.id}
                   ayah={ayah}
                   index={index}
                   theme={theme}
+                  ayahFontSize={settings.ayahFontSize}
+                  isPublished={publishedGlobalNumbers.has(ayah.globalNumber)}
                   onCopied={() => showSnackbar('تم نسخ الآية')}
                   onError={showSnackbar}
+                  onPost={postAyah}
                 />
               ))}
             </View>
@@ -216,24 +403,26 @@ export default function HomeScreen() {
         </ScrollView>
       </SafeAreaView>
 
+      {settingsVisible ? (
+        <SettingsScreen
+          theme={theme}
+          systemColorScheme={colorScheme === 'dark' ? 'dark' : 'light'}
+          settings={settings}
+          onUpdateSettings={updateAppSettings}
+          onRefreshWidget={refreshWidget}
+          onClose={() => setSettingsVisible(false)}
+          onShowMessage={showSnackbar}
+          publishedNumbers={publishedGlobalNumbers}
+          reminderController={dailyAyahReminders}
+        />
+      ) : null}
+
       <Snackbar
         visible={snackbar.visible}
         message={snackbar.message}
         theme={theme}
         onHide={hideSnackbar}
       />
-      {transition.visible ? (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.themeOverlay,
-            {
-              backgroundColor: getTheme(transition.nextMode).background,
-              opacity: themeOverlayOpacity,
-            },
-          ]}
-        />
-      ) : null}
     </View>
   );
 }
@@ -269,7 +458,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  themeToggle: {
+  settingsButton: {
     width: 44,
     height: 44,
     borderRadius: 14,
@@ -307,8 +496,30 @@ const styles = StyleSheet.create({
   cards: {
     gap: 12,
   },
-  themeOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    zIndex: 20,
+  stateContainer: {
+    minHeight: 300,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 14,
+    paddingHorizontal: 24,
+  },
+  stateText: {
+    fontFamily: typography.fonts.semiBold,
+    fontSize: 16,
+    lineHeight: 25,
+    textAlign: 'center',
+    writingDirection: 'rtl',
+  },
+  retryButton: {
+    minHeight: 46,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 22,
+  },
+  retryButtonText: {
+    fontFamily: typography.fonts.semiBold,
+    fontSize: 15,
+    lineHeight: 22,
   },
 });

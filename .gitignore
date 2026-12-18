@@ -142,3 +142,10 @@ vite.config.ts.timestamp-*
 .expo/
 .expo-shared/
 web-build/
+
+# Generated native project (EAS runs prebuild from app.json)
+/android
+/ios
+
+# Editor settings
+.vscode/

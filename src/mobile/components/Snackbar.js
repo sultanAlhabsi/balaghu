@@ -65,6 +65,7 @@ export default function Snackbar({ message, theme, visible, onHide }) {
 const styles = StyleSheet.create({
   container: {
     position: 'absolute',
+    zIndex: 20,
     alignSelf: 'center',
     maxWidth: '88%',
     minHeight: 44,

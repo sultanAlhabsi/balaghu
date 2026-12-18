@@ -1,0 +1,135 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/widget_root"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent">
+
+  <ImageView
+    android:id="@+id/widget_card_bg"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:scaleType="fitXY"
+    android:importantForAccessibility="no" />
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="11dp">
+
+    <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:gravity="center_vertical"
+      android:layoutDirection="ltr"
+      android:orientation="horizontal">
+
+      <FrameLayout
+        android:id="@+id/btn_refresh"
+        android:layout_width="30dp"
+        android:layout_height="30dp"
+        android:contentDescription="@string/balaghu_widget_refresh_desc">
+
+        <ImageView
+          android:id="@+id/btn_refresh_bg"
+          android:layout_width="match_parent"
+          android:layout_height="match_parent"
+          android:scaleType="fitXY"
+          android:importantForAccessibility="no" />
+
+        <ImageView
+          android:id="@+id/btn_refresh_icon"
+          android:layout_width="16dp"
+          android:layout_height="16dp"
+          android:layout_gravity="center"
+          android:src="@drawable/ic_widget_refresh"
+          android:importantForAccessibility="no" />
+      </FrameLayout>
+
+      <TextView
+        android:id="@+id/widget_meta"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:gravity="right|center_vertical"
+        android:paddingLeft="8dp"
+        android:singleLine="true"
+        android:text="سورة الفاتحة • آية ١"
+        android:textColor="#151B18"
+        android:textSize="12sp"
+        android:textStyle="bold" />
+    </LinearLayout>
+
+    <ImageView
+      android:id="@+id/widget_ayah_image"
+      android:layout_width="match_parent"
+      android:layout_height="0dp"
+      android:layout_weight="1"
+      android:paddingTop="4dp"
+      android:paddingBottom="4dp"
+      android:scaleType="fitCenter"
+      android:contentDescription="@string/balaghu_widget_name" />
+
+    <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:gravity="center_vertical"
+      android:layoutDirection="ltr"
+      android:orientation="horizontal">
+
+      <TextView
+        android:id="@+id/widget_tap_hint"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:gravity="left|center_vertical"
+        android:singleLine="true"
+        android:text="@string/balaghu_widget_tap_hint_compact"
+        android:textColor="#69746E"
+        android:textSize="10sp" />
+
+      <FrameLayout
+        android:id="@+id/btn_publish"
+        android:layout_width="84dp"
+        android:layout_height="28dp"
+        android:contentDescription="@string/balaghu_widget_publish_desc">
+
+        <ImageView
+          android:id="@+id/btn_publish_bg"
+          android:layout_width="match_parent"
+          android:layout_height="match_parent"
+          android:scaleType="fitXY"
+          android:importantForAccessibility="no" />
+
+        <LinearLayout
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:layout_gravity="center"
+          android:gravity="center"
+          android:layoutDirection="ltr"
+          android:orientation="horizontal"
+          android:paddingLeft="8dp"
+          android:paddingRight="8dp">
+
+          <TextView
+            android:id="@+id/btn_publish_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingRight="5dp"
+            android:text="@string/balaghu_widget_publish"
+            android:textColor="#FFFFFF"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+          <ImageView
+            android:id="@+id/btn_publish_icon"
+            android:layout_width="12dp"
+            android:layout_height="12dp"
+            android:src="@drawable/ic_widget_x"
+            android:importantForAccessibility="no" />
+        </LinearLayout>
+      </FrameLayout>
+    </LinearLayout>
+  </LinearLayout>
+</FrameLayout>
